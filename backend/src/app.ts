@@ -1,6 +1,7 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import sequelize from './config/database';
+import productRoutes from './routes/productRoutes';
 
 /**
  * Cria e configura a instância do Express.
@@ -40,5 +41,8 @@ app.get('/health', async (_req: Request, res: Response) => {
     });
   }
 });
+
+// Rotas de domínio da aplicação
+app.use('/products', productRoutes);
 
 export default app;
