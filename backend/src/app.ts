@@ -1,5 +1,6 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
+import sequelize from './config/database';
 
 /**
  * Cria e configura a instância do Express.
@@ -19,14 +20,25 @@ app.use(express.json());
 
 /**
  * Rota de Health Check.
- * Usada pelo Docker, balanceadores de carga e monitoramento para verificar
- * se a aplicação está viva e respondendo.
+ * Executa `sequelize.authenticate()` para confirmar que não apenas a API
+ * está no ar, mas que a conexão com o PostgreSQL também está saudável.
  */
-app.get('/health', (_req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-  });
+app.get('/health', async (_req: Request, res: Response) => {
+  try {
+    await sequelize.authenticate();
+    res.status(200).json({
+      status: 'ok',
+      database: 'connected',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('[Health] Falha ao conectar no banco de dados:', error);
+    res.status(503).json({
+      status: 'error',
+      database: 'disconnected',
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 export default app;

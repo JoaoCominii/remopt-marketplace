@@ -1,0 +1,45 @@
+services:
+  # Banco de dados PostgreSQL
+  db:
+    image: postgres:16-alpine
+    container_name: remopt_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASS:-postgres}
+      POSTGRES_DB: ${DB_NAME:-remopt_marketplace}
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persiste os dados do banco mesmo se o container for recriado
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Garante que o Postgres não apenas iniciou o processo, mas já aceita conexões
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-remopt_marketplace}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # API Backend (Node.js + TypeScript + Express + Sequelize)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: remopt_backend
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASS: ${DB_PASS:-postgres}
+      DB_NAME: ${DB_NAME:-remopt_marketplace}
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        # O backend só sobe depois que o healthcheck do Postgres passar
+        condition: service_healthy
+
+volumes:
+  pgdata:
