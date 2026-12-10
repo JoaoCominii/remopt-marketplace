@@ -1,0 +1,19 @@
+# Pasta local de planejamento/tasks (nunca commitar)
+Tasks/
+tasks/
+
+# Dependências e builds
+node_modules/
+dist/
+.next/
+out/
+
+# Variáveis de ambiente locais
+.env
+.env.local
+.env.*.local
+
+# Logs e sistema
+*.log
+.DS_Store
+Thumbs.db
