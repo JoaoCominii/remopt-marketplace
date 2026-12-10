@@ -178,3 +178,51 @@ export async function createOrder(rawItems: unknown): Promise<OrderDTO> {
     };
   });
 }
+
+/**
+ * Lista todas as compras realizadas, ordenadas da mais recente para a mais antiga.
+ *
+ * Usa `unitPriceCents` gravado em `order_items` (snapshot do momento da compra)
+ * e faz eager loading (`include`) dos itens e do nome do produto.
+ */
+export async function listOrders(): Promise<OrderDTO[]> {
+  const orders = await Order.findAll({
+    order: [['createdAt', 'DESC']],
+    include: [
+      {
+        model: OrderItem,
+        as: 'items',
+        include: [
+          {
+            model: Product,
+            as: 'product',
+            attributes: ['id', 'name'],
+          },
+        ],
+      },
+    ],
+  });
+
+  return orders.map((order) => {
+    const rawItems = (order.get('items') as Array<OrderItem & { product?: Product }>) || [];
+
+    return {
+      id: order.id,
+      totalCents: order.totalCents,
+      total: Number((order.totalCents / 100).toFixed(2)),
+      createdAt: order.createdAt,
+      items: rawItems.map((item) => {
+        const subtotalCents = item.unitPriceCents * item.quantity;
+        return {
+          productId: item.productId,
+          productName: item.product?.name ?? `Produto #${item.productId}`,
+          quantity: item.quantity,
+          unitPriceCents: item.unitPriceCents,
+          unitPrice: Number((item.unitPriceCents / 100).toFixed(2)),
+          subtotalCents,
+          subtotal: Number((subtotalCents / 100).toFixed(2)),
+        };
+      }),
+    };
+  });
+}
