@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import app from './app';
 import sequelize from './config/database';
 import { runMigrations } from './config/migrator';
+import { seedProducts } from './seeders/seedProducts';
 // Importa os modelos para garantir que as associações sejam registradas na inicialização
 import './models';
 
@@ -20,6 +21,7 @@ async function startServer(): Promise<void> {
     console.log('[Database] Conexão com PostgreSQL estabelecida com sucesso.');
 
     await runMigrations();
+    await seedProducts();
 
     app.listen(PORT, () => {
       console.log(`[Backend] Servidor rodando em http://localhost:${PORT}`);
