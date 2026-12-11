@@ -7,6 +7,37 @@ import { Product } from "@/types/product";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
+/** Payload aceito pelo endpoint de finalização de compra. */
+export interface CreateOrderPayload {
+  items: Array<{ productId: number; quantity: number }>;
+}
+
+/** Erro HTTP que preserva a mensagem de domínio retornada pela API. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/** Lê a mensagem de erro da API e mantém um fallback para respostas inesperadas. */
+async function getResponseError(response: Response): Promise<ApiError> {
+  let message = `A solicitação falhou (status ${response.status}).`;
+
+  try {
+    const body: { error?: unknown; message?: unknown } = await response.json();
+    if (typeof body.error === "string") message = body.error;
+    else if (typeof body.message === "string") message = body.message;
+  } catch {
+    // Respostas sem JSON usam a mensagem padrão com o status HTTP.
+  }
+
+  return new ApiError(message, response.status);
+}
+
 /**
  * Busca a lista de produtos disponíveis no catálogo.
  * Lança erro caso a resposta HTTP não seja bem-sucedida.
@@ -18,11 +49,24 @@ export async function fetchProducts(): Promise<Product[]> {
   });
 
   if (!response.ok) {
-    throw new Error(`Erro ao carregar produtos (status ${response.status}).`);
+    throw await getResponseError(response);
   }
 
   const data: Product[] | { products?: Product[] } = await response.json();
 
   // O backend retorna { products: [...] }; mantém fallback caso retorne array direto
   return Array.isArray(data) ? data : (data.products ?? []);
+}
+
+/** Envia os itens do carrinho para a API e retorna o pedido criado. */
+export async function createOrder(payload: CreateOrderPayload): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
 }

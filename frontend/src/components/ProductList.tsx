@@ -29,6 +29,10 @@ import { formatCurrencyBRL } from "@/utils/formatters";
 interface ProductListProps {
   /** Callback opcional acionado ao clicar em "Adicionar ao carrinho" */
   onAddToCart?: (product: Product, quantity: number) => void;
+  /** Token alterado pelo checkout para solicitar atualização de estoque. */
+  refreshToken?: number;
+  /** Bloqueia alterações no carrinho durante o envio do checkout. */
+  additionsDisabled?: boolean;
 }
 
 /**
@@ -36,7 +40,11 @@ interface ProductListProps {
  * exibir estados de carregamento/erro, permitir busca por nome
  * e selecionar a quantidade desejada respeitando o estoque disponível.
  */
-export default function ProductList({ onAddToCart }: ProductListProps) {
+export default function ProductList({
+  onAddToCart,
+  refreshToken = 0,
+  additionsDisabled = false,
+}: ProductListProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +89,7 @@ export default function ProductList({ onAddToCart }: ProductListProps) {
         const data = await fetchProducts();
         if (!isActive) return;
 
+        setError(null);
         setProducts(data);
         const initialQuantities: Record<number, number> = {};
         data.forEach((product) => {
@@ -103,7 +112,7 @@ export default function ProductList({ onAddToCart }: ProductListProps) {
     return () => {
       isActive = false;
     };
-  }, []);
+  }, [refreshToken]);
 
   /**
    * Atualiza a quantidade selecionada de um produto garantindo os limites [1, stock].
@@ -268,7 +277,7 @@ export default function ProductList({ onAddToCart }: ProductListProps) {
                         <IconButton
                           size="small"
                           aria-label={`Diminuir quantidade de ${product.name}`}
-                          disabled={isOutOfStock || selectedQty <= 1}
+                          disabled={additionsDisabled || isOutOfStock || selectedQty <= 1}
                           onClick={() => handleQuantityChange(product, -1)}
                         >
                           <RemoveIcon fontSize="small" />
@@ -284,7 +293,7 @@ export default function ProductList({ onAddToCart }: ProductListProps) {
                         <IconButton
                           size="small"
                           aria-label={`Aumentar quantidade de ${product.name}`}
-                          disabled={isOutOfStock || selectedQty >= product.stock}
+                          disabled={additionsDisabled || isOutOfStock || selectedQty >= product.stock}
                           onClick={() => handleQuantityChange(product, 1)}
                         >
                           <AddIcon fontSize="small" />
@@ -297,7 +306,7 @@ export default function ProductList({ onAddToCart }: ProductListProps) {
                       fullWidth
                       variant="contained"
                       startIcon={<ShoppingCartIcon />}
-                      disabled={isOutOfStock}
+                      disabled={additionsDisabled || isOutOfStock}
                       onClick={() => onAddToCart?.(product, selectedQty)}
                     >
                       {isOutOfStock ? "Esgotado" : "Adicionar ao carrinho"}

@@ -17,8 +17,15 @@ import RemoveIcon from "@mui/icons-material/Remove";
 import { useCart } from "@/context/CartContext";
 import { formatCentsBRL, getPriceCents } from "@/utils/formatters";
 
+interface CartPanelProps {
+  /** Informa se o checkout está em andamento para bloquear ações duplicadas. */
+  isSubmitting: boolean;
+  /** Inicia o envio da compra para a API. */
+  onCheckout: () => void;
+}
+
 /** Exibe os itens, controles de quantidade e totais do carrinho. */
-export default function CartPanel() {
+export default function CartPanel({ isSubmitting, onCheckout }: CartPanelProps) {
   const { items, totalCents, updateItemQuantity, removeItem, clearCart } = useCart();
 
   return (
@@ -71,6 +78,7 @@ export default function CartPanel() {
                       <IconButton
                         aria-label={`Remover ${product.name} do carrinho`}
                         color="error"
+                        disabled={isSubmitting}
                         onClick={() => removeItem(product.id)}
                         size="small"
                       >
@@ -88,7 +96,7 @@ export default function CartPanel() {
                       </Typography>
                       <IconButton
                         aria-label={`Diminuir quantidade de ${product.name} no carrinho`}
-                        disabled={quantity <= 1}
+                        disabled={isSubmitting || quantity <= 1}
                         onClick={() =>
                           updateItemQuantity(product.id, quantity - 1)
                         }
@@ -104,7 +112,7 @@ export default function CartPanel() {
                       </Typography>
                       <IconButton
                         aria-label={`Aumentar quantidade de ${product.name} no carrinho`}
-                        disabled={quantity >= product.stock}
+                        disabled={isSubmitting || quantity >= product.stock}
                         onClick={() =>
                           updateItemQuantity(product.id, quantity + 1)
                         }
@@ -133,9 +141,24 @@ export default function CartPanel() {
                 {formatCentsBRL(totalCents)}
               </Typography>
             </Stack>
-            <Button fullWidth color="inherit" onClick={clearCart}>
-              Limpar carrinho
-            </Button>
+            <Stack spacing={1}>
+              <Button
+                fullWidth
+                variant="contained"
+                disabled={items.length === 0 || isSubmitting}
+                onClick={onCheckout}
+              >
+                {isSubmitting ? "Finalizando compra…" : "Finalizar compra"}
+              </Button>
+              <Button
+                fullWidth
+                color="inherit"
+                disabled={isSubmitting}
+                onClick={clearCart}
+              >
+                Limpar carrinho
+              </Button>
+            </Stack>
           </>
         )}
       </CardContent>
