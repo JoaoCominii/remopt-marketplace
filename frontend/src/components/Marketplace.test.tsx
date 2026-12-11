@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
+import { ReactElement } from "react";
 import ProductList from "@/components/ProductList";
 import Marketplace from "@/components/Marketplace";
 import CartPanel from "@/components/CartPanel";
@@ -44,8 +45,20 @@ const mockedCreateOrder = jest.mocked(createOrder);
 const mockedFetchOrders = jest.mocked(fetchOrders);
 const mockedFetchProducts = jest.mocked(fetchProducts);
 
+/** Envolve a montagem e a restauração assíncrona do carrinho no ciclo de act do React. */
+async function renderWithHydratedCart(ui: ReactElement) {
+  let result: ReturnType<typeof render> | undefined;
+  await act(async () => {
+    result = render(ui);
+    await Promise.resolve();
+  });
+  if (!result) throw new Error("Não foi possível montar o componente de teste.");
+  return result;
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  window.localStorage.clear();
   mockedFetchProducts.mockResolvedValue([bala, pacoca]);
   mockedFetchOrders.mockResolvedValue([]);
   mockedCreateOrder.mockResolvedValue(undefined);
@@ -70,20 +83,21 @@ describe("catálogo de produtos", () => {
 
 /** Renderiza o painel dentro do provider e oferece ações controladas para o teste. */
 function CartTestHarness() {
-  const { addItem } = useCart();
+  const { addItem, clearCart } = useCart();
 
   return (
     <>
       <button onClick={() => addItem(bala, 1)}>Adicionar bala de teste</button>
       <button onClick={() => addItem(pacoca, 1)}>Adicionar paçoca de teste</button>
+      <button onClick={clearCart}>Limpar carrinho de teste</button>
       <CartPanel isSubmitting={false} onCheckout={jest.fn()} />
     </>
   );
 }
 
 describe("carrinho e checkout", () => {
-  it("calcula subtotal e total sem erro de ponto flutuante", () => {
-    render(
+  it("calcula subtotal e total sem erro de ponto flutuante", async () => {
+    await renderWithHydratedCart(
       <CartProvider>
         <CartTestHarness />
       </CartProvider>
@@ -95,9 +109,40 @@ describe("carrinho e checkout", () => {
     expect(screen.getByText("R$ 0,30")).toBeInTheDocument();
   });
 
+  it("restaura o carrinho após remontar e remove os dados quando ele é limpo", async () => {
+    const firstRender = await renderWithHydratedCart(
+      <CartProvider>
+        <CartTestHarness />
+      </CartProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar bala de teste" }));
+    await waitFor(() =>
+      expect(window.localStorage.getItem("remopt-marketplace:cart")).toContain(
+        "Bala de Goma Unitária"
+      )
+    );
+
+    firstRender.unmount();
+    await renderWithHydratedCart(
+      <CartProvider>
+        <CartTestHarness />
+      </CartProvider>
+    );
+
+    expect(await screen.findByText("Bala de Goma Unitária")).toBeInTheDocument();
+    expect(screen.getByText("R$ 0,10")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpar carrinho de teste" }));
+    await waitFor(() =>
+      expect(window.localStorage.getItem("remopt-marketplace:cart")).toBeNull()
+    );
+    expect(screen.getByText("Seu carrinho está vazio.")).toBeInTheDocument();
+  });
+
   it("envia os itens à API e limpa o carrinho após checkout bem-sucedido", async () => {
     mockedFetchProducts.mockResolvedValue([bala]);
-    render(<Marketplace />);
+    await renderWithHydratedCart(<Marketplace />);
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Adicionar ao carrinho" })
@@ -121,7 +166,7 @@ describe("carrinho e checkout", () => {
     mockedCreateOrder.mockRejectedValue(
       new Error('Estoque insuficiente para o produto "Bala de Goma Unitária".')
     );
-    render(<Marketplace />);
+    await renderWithHydratedCart(<Marketplace />);
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Adicionar ao carrinho" })

@@ -5,6 +5,7 @@ import {
   ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -27,6 +28,39 @@ interface CartContextValue {
 }
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
+const CART_STORAGE_KEY = "remopt-marketplace:cart";
+
+/** Recupera apenas itens válidos e ajusta quantidades ao estoque atual conhecido. */
+function parseStoredCart(value: string): CartItem[] {
+  const parsed: unknown = JSON.parse(value);
+  if (!Array.isArray(parsed)) return [];
+
+  return parsed.flatMap((entry): CartItem[] => {
+    if (!entry || typeof entry !== "object") return [];
+
+    const candidate = entry as Partial<CartItem>;
+    const product = candidate.product;
+    const quantity = candidate.quantity;
+
+    if (
+      !product ||
+      !Number.isInteger(product.id) ||
+      typeof product.name !== "string" ||
+      (typeof product.price !== "number" && typeof product.price !== "string") ||
+      !Number.isInteger(product.stock) ||
+      !Number.isInteger(quantity) ||
+      (quantity as number) <= 0 ||
+      (product.stock as number) <= 0
+    ) {
+      return [];
+    }
+
+    return [{
+      product: product as Product,
+      quantity: Math.min(quantity as number, product.stock as number),
+    }];
+  });
+}
 
 /**
  * Disponibiliza o estado e as operações do carrinho para os componentes filhos.
@@ -34,6 +68,45 @@ const CartContext = createContext<CartContextValue | undefined>(undefined);
  */
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [isCartHydrated, setIsCartHydrated] = useState(false);
+
+  /** Restaura o carrinho após a montagem para evitar divergência na hidratação do Next.js. */
+  useEffect(() => {
+    let isActive = true;
+
+    /** Agenda a leitura após o efeito inicial para evitar atualização síncrona em renderização. */
+    void Promise.resolve().then(() => {
+      if (!isActive) return;
+
+      try {
+        const storedCart = window.localStorage.getItem(CART_STORAGE_KEY);
+        if (storedCart) setItems(parseStoredCart(storedCart));
+      } catch {
+        // Se o armazenamento estiver indisponível ou corrompido, inicia um carrinho vazio.
+      } finally {
+        if (isActive) setIsCartHydrated(true);
+      }
+    });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  /** Persiste alterações somente após restaurar o estado salvo do navegador. */
+  useEffect(() => {
+    if (!isCartHydrated) return;
+
+    try {
+      if (items.length === 0) {
+        window.localStorage.removeItem(CART_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+      }
+    } catch {
+      // O carrinho continua utilizável durante a sessão se o armazenamento falhar.
+    }
+  }, [isCartHydrated, items]);
 
   const addItem = useCallback((product: Product, quantity: number) => {
     const stock = Number.isFinite(product.stock)
