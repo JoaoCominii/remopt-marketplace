@@ -41,5 +41,22 @@ services:
         # O backend só sobe depois que o healthcheck do Postgres passar
         condition: service_healthy
 
+  # Aplicação Frontend (Next.js + TypeScript + Material UI)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # URL da API acessível pelo navegador do usuário no host
+        NEXT_PUBLIC_API_URL: http://localhost:3001
+    container_name: remopt_frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
 volumes:
   pgdata:
