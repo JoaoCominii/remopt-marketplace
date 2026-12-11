@@ -12,6 +12,26 @@ export interface CreateOrderPayload {
   items: Array<{ productId: number; quantity: number }>;
 }
 
+/** Item registrado no histórico com o preço praticado no momento da compra. */
+export interface OrderItem {
+  productId: number;
+  productName: string;
+  quantity: number;
+  unitPriceCents: number;
+  unitPrice: number;
+  subtotalCents: number;
+  subtotal: number;
+}
+
+/** Representação de um pedido retornado pelo endpoint de histórico. */
+export interface Order {
+  id: number;
+  totalCents: number;
+  total: number;
+  createdAt: string;
+  items: OrderItem[];
+}
+
 /** Erro HTTP que preserva a mensagem de domínio retornada pela API. */
 export class ApiError extends Error {
   constructor(
@@ -69,4 +89,18 @@ export async function createOrder(payload: CreateOrderPayload): Promise<void> {
   if (!response.ok) {
     throw await getResponseError(response);
   }
+}
+
+/** Busca o histórico de compras mais recente primeiro. */
+export async function fetchOrders(): Promise<Order[]> {
+  const response = await fetch(`${API_BASE_URL}/orders`, {
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+
+  const data: { orders?: Order[] } | Order[] = await response.json();
+  return Array.isArray(data) ? data : (data.orders ?? []);
 }

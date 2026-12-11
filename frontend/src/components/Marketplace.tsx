@@ -4,6 +4,7 @@ import { useState } from "react";
 import Alert from "@mui/material/Alert";
 import Grid from "@mui/material/Grid";
 import CartPanel from "@/components/CartPanel";
+import OrderHistory from "@/components/OrderHistory";
 import ProductList from "@/components/ProductList";
 import { CartProvider, useCart } from "@/context/CartContext";
 import { createOrder } from "@/services/api";
@@ -79,6 +80,7 @@ function MarketplaceContent() {
           />
         </Grid>
       </Grid>
+      <OrderHistory refreshToken={refreshToken} />
     </>
   );
 }
