@@ -87,7 +87,12 @@ export default function OrderHistory({ refreshToken = 0 }: OrderHistoryProps) {
   }, [refreshToken]);
 
   return (
-    <Box component="section" aria-labelledby="order-history-title" sx={{ mt: 5 }}>
+    <Box
+      id="order-history"
+      component="section"
+      aria-labelledby="order-history-title"
+      sx={{ mt: 5, scrollMarginTop: 16 }}
+    >
       <Stack
         direction="row"
         sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}

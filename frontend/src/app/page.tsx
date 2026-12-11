@@ -2,6 +2,7 @@ import { Container, Typography, Box, Stack } from "@mui/material";
 import Button from "@mui/material/Button";
 import StorefrontIcon from "@mui/icons-material/Storefront";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
+import HistoryIcon from "@mui/icons-material/History";
 import Marketplace from "@/components/Marketplace";
 
 /**
@@ -27,13 +28,18 @@ export default function Home() {
             </Typography>
           </Box>
         </Stack>
-        <Button
-          href="/admin"
-          startIcon={<AdminPanelSettingsIcon />}
-          variant="outlined"
-        >
-          Administração
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button href="#order-history" startIcon={<HistoryIcon />} variant="outlined">
+            Histórico
+          </Button>
+          <Button
+            href="/admin"
+            startIcon={<AdminPanelSettingsIcon />}
+            variant="outlined"
+          >
+            Administração
+          </Button>
+        </Stack>
       </Stack>
 
       <Marketplace />
