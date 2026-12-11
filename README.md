@@ -1,14 +1,15 @@
-# REMOPT Marketplace — Teste Técnico
+# REMOPT Marketplace
 
-Pequeno mercado online desenvolvido com **Node.js + TypeScript + Express + Sequelize + PostgreSQL** no backend, **Next.js + React + TypeScript + MUI** no frontend e **Docker Compose** para orquestração.
+Marketplace desenvolvido como teste técnico, com **Next.js, React, TypeScript e Material UI** no frontend, **Node.js, Express, Sequelize e PostgreSQL** no backend e **Docker Compose** para execução integrada.
 
-## Endereços
+## Acessos
 
-- **Frontend (Tela):** `http://localhost:3000` *(em construção)*
-- **Backend (API):** `http://localhost:3001`
-- **Health Check:** `GET http://localhost:3001/health`
+- **Loja:** http://localhost:3000
+- **Administração de produtos:** http://localhost:3000/admin
+- **API:** http://localhost:3001
+- **Health check:** http://localhost:3001/health
 
-## Como rodar o projeto
+## Executar com Docker Compose
 
 Na raiz do repositório, execute:
 
@@ -16,56 +17,136 @@ Na raiz do repositório, execute:
 docker compose up --build
 ```
 
-Na primeira subida, o backend executa automaticamente as migrações (`Umzug`) e o seeder idempotente com 12 produtos de exemplo (incluindo produto esgotado).
+Aguarde os serviços iniciarem e abra a loja no navegador. Na inicialização, o backend aplica as migrações e executa um seeder idempotente com 12 produtos de exemplo, caso a tabela `products` esteja vazia.
 
-## Como rodar os testes (Backend)
+Para encerrar os serviços, use `Ctrl+C` e, se necessário, `docker compose down`. Os dados do PostgreSQL ficam no volume `pgdata` e são mantidos entre reinicializações. **`docker compose down -v` remove esse volume e apaga os dados do banco.**
 
-Com o banco PostgreSQL rodando (por exemplo, via Docker):
+### Variáveis do banco
+
+O Compose aceita estas variáveis, com os valores padrão abaixo:
+
+| Variável | Padrão |
+| --- | --- |
+| `DB_USER` | `postgres` |
+| `DB_PASS` | `postgres` |
+| `DB_NAME` | `remopt_marketplace` |
+
+O frontend usa `NEXT_PUBLIC_API_URL`, configurada pelo Compose como `http://localhost:3001` para que o navegador acesse a API no host.
+
+## Funcionalidades do frontend
+
+### Loja
+
+- Catálogo carregado de `GET /products`, em cards com nome, preço em reais e estoque.
+- Busca local de produtos pelo nome.
+- Seletor de quantidade limitado ao estoque; produtos esgotados não podem ser adicionados.
+- Carrinho com adição, ajuste e remoção de itens, subtotais e total.
+- O estado do carrinho persiste no `localStorage` após atualizar a página. Os dados salvos são validados e quantidades limitadas ao estoque armazenado.
+- Checkout por `POST /orders`. Durante o envio, os controles ficam desabilitados para evitar alterações ou pedidos duplicados. Em caso de sucesso, o carrinho é limpo, o estoque é atualizado e o histórico é recarregado; em caso de falha, os itens permanecem no carrinho e a mensagem da API é exibida.
+- Histórico com data/hora, total, produtos, quantidades e preços registrados no momento da compra. O botão **Histórico** no cabeçalho rola até essa seção.
+
+### Administração
+
+A página `/admin` permite cadastrar produtos e editar nome, preço e estoque. O preço informado em reais é convertido para centavos antes do envio. Após salvar, a tabela administrativa é recarregada e a vitrine é notificada para atualizar o catálogo.
+
+> **Atenção:** a administração e os endpoints de escrita não possuem autenticação/autorização. Esta implementação é para demonstração local; proteja as operações antes de disponibilizar o sistema em produção.
+
+## Executar e gerenciar tudo com Docker
+
+Não é necessário instalar Node.js, dependências do projeto ou PostgreSQL na máquina host. Na raiz do repositório, construa as imagens e inicie banco, backend e frontend:
 
 ```bash
-docker compose up db -d
-cd backend
-npm test
+docker compose up --build -d
 ```
 
-Os testes cobrem:
-- Compra com sucesso reduzindo o estoque
-- Compra recusada por falta de estoque sem alterar nada no banco (tudo ou nada)
-- Validação de dados inválidos (carrinho vazio, quantidade `<= 0`, produto inexistente)
-- Precisão financeira sem erro de ponto flutuante (`0,10 + 0,20 = 0,30`)
-- Concorrência (duas compras simultâneas disputando a última unidade)
+Confira o estado dos serviços e acompanhe os logs, se necessário:
 
-## Rotas da API
+```bash
+docker compose ps
+docker compose logs -f
+```
+
+Acesse a loja em http://localhost:3000, a administração em http://localhost:3000/admin e a API em http://localhost:3001. Para encerrar os containers sem apagar os dados persistidos:
+
+```bash
+docker compose down
+```
+
+### Apagar todos os dados do banco para recomeçar os testes
+
+Se quiser zerar o banco, inclusive produtos, pedidos e itens de pedidos, remova também o volume do PostgreSQL:
+
+```bash
+docker compose down -v
+docker compose up --build -d
+```
+
+O primeiro comando apaga permanentemente o volume `pgdata`; o segundo recria os serviços e o banco vazio. Na inicialização, o backend aplica as migrações e insere novamente os 12 produtos de exemplo. **Use essa opção apenas quando puder perder todos os dados atuais.**
+
+Para reconstruir após alterações no código, execute novamente `docker compose up --build -d`. A configuração da API do frontend já é fornecida pelo Compose via `NEXT_PUBLIC_API_URL`.
+
+## Testes e validações
+
+### Frontend
+
+Na pasta `frontend`:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+`npm test` executa Jest e React Testing Library. Os testes cobrem produto esgotado, cálculo monetário em centavos, persistência do carrinho e fluxos de checkout bem-sucedido e com erro. Para executar os testes novamente ao salvar arquivos:
+
+```bash
+npm run test:watch
+```
+
+### Backend
+
+Com o PostgreSQL disponível, na pasta `backend`:
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+Os testes do backend cobrem compras bem-sucedidas, estoque insuficiente, validação de payload, precisão monetária e concorrência.
+
+## API
 
 ### `GET /health`
-Verifica se a API e o banco PostgreSQL estão saudáveis.
-- **Resposta `200 OK`:** `{ "status": "ok", "database": "connected", "timestamp": "..." }`
+
+Verifica a disponibilidade da API e a conexão com o banco.
 
 ### `GET /products`
-Lista os produtos cadastrados.
-- **Query params opcionais:** `search` (busca por nome *case-insensitive*), `page` e `limit` (paginação).
-- **Resposta `200 OK`:**
+
+Lista produtos. Aceita os parâmetros opcionais `search`, `page` e `limit`.
+
+### `POST /products`
+
+Cadastra um produto. Exemplo de corpo:
+
 ```json
 {
-  "products": [
-    { "id": 1, "name": "Café Especial Torrado 250g", "priceCents": 2890, "price": 28.9, "stock": 15 }
-  ]
+  "name": "Produto de exemplo",
+  "priceCents": 1500,
+  "stock": 10
 }
 ```
 
-### `POST /products`
-Cadastra um novo produto.
-- **Body:** `{ "name": "Produto", "priceCents": 1500, "stock": 10 }` (aceita `priceCents` ou `price`).
-- **Resposta `201 Created`:** retorna o produto criado.
+O backend também aceita `price` em reais no lugar de `priceCents`.
 
 ### `PUT /products/:id`
-Atualiza um produto existente.
-- **Body:** `{ "name": "...", "priceCents": 1990, "stock": 5 }` (campos parciais).
-- **Resposta `200 OK`:** retorna o produto atualizado (ou `404` se não existir).
+
+Atualiza campos do produto identificado pelo ID. Aceita `name`, `priceCents` ou `price` e `stock`.
 
 ### `POST /orders`
-Finaliza uma compra (regra tudo ou nada).
-- **Body:**
+
+Finaliza uma compra. Exemplo de corpo:
+
 ```json
 {
   "items": [
@@ -73,16 +154,17 @@ Finaliza uma compra (regra tudo ou nada).
   ]
 }
 ```
-- **Resposta `201 Created`:** retorna a compra registrada com `id`, `totalCents`, `total`, `createdAt` e `items`.
-- **Erros:** `400` (dados inválidos/carrinho vazio), `404` (produto não encontrado), `409` (estoque insuficiente).
+
+O backend recalcula o preço, valida o estoque e registra o pedido atomicamente. Responde `201` em caso de sucesso; erros de validação, produto inexistente e estoque insuficiente usam, respectivamente, `400`, `404` e `409`.
 
 ### `GET /orders`
-Lista o histórico de compras da mais recente para a mais antiga.
-- **Resposta `200 OK`:** `{ "orders": [ ... ] }`
 
-## Decisões Técnicas
+Lista o histórico de compras da mais recente para a mais antiga, com os preços unitários registrados na compra.
 
-- **Valores monetários em centavos inteiros (`priceCents`, `totalCents`):** evita erros de arredondamento de ponto flutuante (ex: `0.1 + 0.2 !== 0.3`).
-- **Transação atômica + `LOCK.UPDATE`:** em `POST /orders`, as linhas dos produtos são travadas com `SELECT ... FOR UPDATE` ordenadas por `id` (prevenindo *race conditions* e *deadlocks*). Se qualquer item falhar, ocorre rollback completo.
-- **Snapshot de preço em `order_items`:** `unit_price_cents` é gravado no momento da compra para preservar o histórico mesmo se o preço do produto mudar depois.
-- **Migrações com Umzug:** garante criação idempotente das tabelas e constraints (`CHECK stock >= 0`, `CHECK quantity > 0`) na subida do container.
+## Decisões técnicas
+
+- Valores monetários são armazenados e calculados em centavos inteiros para evitar imprecisão de ponto flutuante.
+- O backend usa transação e bloqueio das linhas de produto para validar e descontar estoque atomicamente.
+- Os itens da compra guardam um snapshot do preço unitário para preservar o histórico mesmo após mudanças no catálogo.
+- As tabelas são criadas por migrações Umzug; o seeder só popula `products` quando não há registros.
+- O carrinho usa Context API e `localStorage`; a persistência não substitui a validação de estoque do servidor durante o checkout.
