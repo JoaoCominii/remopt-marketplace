@@ -32,6 +32,13 @@ export interface Order {
   items: OrderItem[];
 }
 
+/** Campos usados para cadastrar ou atualizar um produto pela área administrativa. */
+export interface ProductPayload {
+  name: string;
+  priceCents: number;
+  stock: number;
+}
+
 /** Erro HTTP que preserva a mensagem de domínio retornada pela API. */
 export class ApiError extends Error {
   constructor(
@@ -76,6 +83,39 @@ export async function fetchProducts(): Promise<Product[]> {
 
   // O backend retorna { products: [...] }; mantém fallback caso retorne array direto
   return Array.isArray(data) ? data : (data.products ?? []);
+}
+
+/** Cadastra um produto e retorna o registro criado pela API. */
+export async function createProduct(payload: ProductPayload): Promise<Product> {
+  const response = await fetch(`${API_BASE_URL}/products`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+
+  return response.json();
+}
+
+/** Atualiza nome, preço e estoque de um produto existente. */
+export async function updateProduct(
+  productId: number,
+  payload: ProductPayload
+): Promise<Product> {
+  const response = await fetch(`${API_BASE_URL}/products/${productId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+
+  return response.json();
 }
 
 /** Envia os itens do carrinho para a API e retorna o pedido criado. */

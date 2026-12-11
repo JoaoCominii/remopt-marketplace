@@ -109,10 +109,17 @@ export default function ProductList({
     }
 
     void loadInitialProducts();
+    /** Mantém a vitrine sincronizada se a administração alterar o catálogo. */
+    const handleCatalogUpdate = () => {
+      void loadProducts();
+    };
+    window.addEventListener("catalog-products-updated", handleCatalogUpdate);
+
     return () => {
       isActive = false;
+      window.removeEventListener("catalog-products-updated", handleCatalogUpdate);
     };
-  }, [refreshToken]);
+  }, [loadProducts, refreshToken]);
 
   /**
    * Atualiza a quantidade selecionada de um produto garantindo os limites [1, stock].
