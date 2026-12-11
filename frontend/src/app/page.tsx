@@ -1,22 +1,27 @@
-import { Container, Typography, Box, Paper, Stack } from "@mui/material";
+import { Container, Typography, Box, Stack } from "@mui/material";
 import StorefrontIcon from "@mui/icons-material/Storefront";
+import ProductList from "@/components/ProductList";
 
+/**
+ * Página inicial do REMOPT Marketplace.
+ * Exibe o cabeçalho da loja e o catálogo de produtos.
+ */
 export default function Home() {
   return (
-    <Container maxWidth="md" sx={{ py: 6 }}>
-      <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
-        <Stack direction="row" spacing={2} sx={{ alignItems: "center", mb: 2 }}>
-          <StorefrontIcon color="primary" fontSize="large" />
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 4 }}>
+        <StorefrontIcon color="primary" fontSize="large" />
+        <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: "bold" }}>
             REMOPT Marketplace
           </Typography>
-        </Stack>
-        <Box>
-          <Typography variant="body1" color="text.secondary">
-            Estrutura inicial configurada com Next.js, TypeScript e Material UI.
+          <Typography variant="body2" color="text.secondary">
+            Catálogo de produtos disponíveis
           </Typography>
         </Box>
-      </Paper>
+      </Stack>
+
+      <ProductList />
     </Container>
   );
 }

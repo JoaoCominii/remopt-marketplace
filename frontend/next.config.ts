@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Gera build standalone para otimizar o tamanho da imagem Docker em produção
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
 };
