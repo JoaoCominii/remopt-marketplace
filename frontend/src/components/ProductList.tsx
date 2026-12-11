@@ -73,8 +73,37 @@ export default function ProductList({ onAddToCart }: ProductListProps) {
   }, []);
 
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    let isActive = true;
+
+    /** Carrega os dados iniciais sem atualizar estado antes da resposta assíncrona. */
+    async function loadInitialProducts() {
+      try {
+        const data = await fetchProducts();
+        if (!isActive) return;
+
+        setProducts(data);
+        const initialQuantities: Record<number, number> = {};
+        data.forEach((product) => {
+          initialQuantities[product.id] = product.stock > 0 ? 1 : 0;
+        });
+        setQuantities(initialQuantities);
+      } catch (err) {
+        if (!isActive) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Não foi possível carregar os produtos.";
+        setError(message);
+      } finally {
+        if (isActive) setLoading(false);
+      }
+    }
+
+    void loadInitialProducts();
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   /**
    * Atualiza a quantidade selecionada de um produto garantindo os limites [1, stock].

@@ -14,3 +14,25 @@ export function formatCurrencyBRL(value: number | string): string {
     currency: "BRL",
   }).format(numericValue);
 }
+
+/**
+ * Obtém o preço em centavos, priorizando o valor inteiro fornecido pela API.
+ * O fallback mantém compatibilidade com respostas que tragam apenas `price`.
+ */
+export function getPriceCents(price: number | string, priceCents?: number): number {
+  if (Number.isSafeInteger(priceCents) && (priceCents as number) >= 0) {
+    return priceCents as number;
+  }
+
+  const numericPrice = typeof price === "string" ? Number(price) : price;
+  if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+    return 0;
+  }
+
+  return Math.round(numericPrice * 100);
+}
+
+/** Formata um valor inteiro em centavos como moeda brasileira. */
+export function formatCentsBRL(cents: number): string {
+  return formatCurrencyBRL(cents / 100);
+}

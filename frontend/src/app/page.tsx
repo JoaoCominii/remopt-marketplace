@@ -1,6 +1,6 @@
 import { Container, Typography, Box, Stack } from "@mui/material";
 import StorefrontIcon from "@mui/icons-material/Storefront";
-import ProductList from "@/components/ProductList";
+import Marketplace from "@/components/Marketplace";
 
 /**
  * Página inicial do REMOPT Marketplace.
@@ -21,7 +21,7 @@ export default function Home() {
         </Box>
       </Stack>
 
-      <ProductList />
+      <Marketplace />
     </Container>
   );
 }
